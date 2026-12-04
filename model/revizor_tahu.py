@@ -4,9 +4,8 @@ from model.vez import Vez
 
 
 class RevizorTahu:
-    def __init__(self, herni_plocha, tah):
+    def __init__(self, herni_plocha):
         self.herni_plocha = herni_plocha    # odkaz na HerniPlocha
-        self.tah = tah                      # tah ke kontrole (může být None)
 
     # ------------------------------------------------------------------
     # Pomocné metody
@@ -173,15 +172,15 @@ class RevizorTahu:
                 platne.append(cil)
         return platne
 
-    def over_tah(self, tah):
-        # Ověří, zda je objekt Tah platný podle pravidel šachu
-        self.tah = tah
-        if tah is None or not tah.over_platnost():
+    def over_tah(self, vychozi, cilova):
+        # Ověří, zda je tah z pole vychozi na pole cilova podle pravidel šachu.
+        # Rozhodčí nepotřebuje objekt Tah, stačí mu dvě souřadnice.
+        if not self.herni_plocha.je_na_desce(vychozi) or not self.herni_plocha.je_na_desce(cilova):
             return False
-        figurka = self.herni_plocha.vrat_obsah(tah.vychozi_pozice)
-        if figurka is None or figurka is not tah.figurka:
+        figurka = self.herni_plocha.vrat_obsah(vychozi)
+        if figurka is None:
             return False
-        return tah.cilova_pozice in self.simuluj_move(figurka, self.herni_plocha)
+        return cilova in self.simuluj_move(figurka, self.herni_plocha)
 
     def ma_platny_tah(self, barva, herni_plocha):
         # Vrátí True, pokud má hráč dané barvy alespoň jeden platný tah

@@ -10,9 +10,10 @@ class ChessNotationWriter(MetadataWriter):
     def method(self, typ):
         print(f"Zapis notace formátu {self.format_notace}: {typ}")
 
-    def pridej_tah(self, tah, cislo_tahu, barva_hrace):
-        # Uloží tah ve formátu "e2-e4" (dlouhá algebraická notace)
-        self.zaznam_hry.append([cislo_tahu, barva_hrace, tah.na_notaci()])
+    def pridej_tah(self, notace, cislo_tahu, barva_hrace):
+        # Uloží tah v textové podobě, např. "e2-e4" (dlouhá algebraická notace).
+        # Text vytvoří Tah.na_notaci(), zápis samotný třídu Tah nezná.
+        self.zaznam_hry.append([cislo_tahu, barva_hrace, notace])
 
     def pridej_znacku(self, znacka):
         # Přidá k poslednímu tahu "+" (šach) nebo "#" (mat)

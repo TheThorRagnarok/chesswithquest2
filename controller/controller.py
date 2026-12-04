@@ -4,7 +4,6 @@ import datetime
 from model.uzivatel import Uzivatel
 from model.hrac import Hrac
 from model.herni_plocha import HerniPlocha
-from model.tah import Tah
 from model.revizor_tahu import RevizorTahu
 from model.game_logger import GameLogger
 from model.game_timer import GameTimer
@@ -45,8 +44,6 @@ class HraController:
         self.id_casovace = None          # číslo naplánovaného after()
         self.hra_bezi = False
         self.vybrana_figurka = None
-        self.posledni_tah = None
-        self.cislo_tahu = 1
         self.nazev_souboru = ""
 
     # ------------------------------------------------------------------
@@ -129,11 +126,9 @@ class HraController:
 
         # časovač, revizor a manager hry
         self.casovac = GameTimer(cas_limit_minuty * 60)
-        revizor = RevizorTahu(self.plocha, None)
-        self.manager = GameManager(self.plocha, hrac1, hrac2, logger, revizor,
-                                   self.casovac, kwest_manager)
+        revizor = RevizorTahu(self.plocha)
 
-        # zápis partie
+        # zápis partie (hlavička; tahy do něj zapisuje GameManager)
         self.zapis = ChessNotationWriter("PGN")
         self.zapis.pridej_metadata("Event", "Školní šachy s kvesty")
         self.zapis.pridej_metadata("Date", nyni.strftime("%Y.%m.%d"))
@@ -141,6 +136,10 @@ class HraController:
         self.zapis.pridej_metadata("Black", jmeno2)
         self.zapis.pridej_metadata("TimeControl", str(cas_limit_minuty * 60))
         self.zapis.pridej_metadata("Result", "*")
+
+        # GameManager drží celou partii a jako jediný pracuje s tahy
+        self.manager = GameManager(self.plocha, hrac1, hrac2, logger, revizor,
+                                   self.casovac, kwest_manager, self.zapis)
 
         # přepnutí na herní obrazovku
         self.view.zobraz_herni_obrazovku(jmeno1, jmeno2)
@@ -205,16 +204,17 @@ class HraController:
                 self.view.zobraz_zpravu("To není tvoje figurka.", True)
             return
 
-        # Druhé kliknutí – pokus o tah
+        # Druhé kliknutí – pokus o tah.
+        # Controller tah nevytváří, jen řekne GameManageru "odkud" a "kam".
         vychozi = [self.vybrana_figurka.pozice[0], self.vybrana_figurka.pozice[1]]
-        if not self.proved_tah(vychozi, pole):
+        hrac = self.manager.get_aktivni_hrac()
+        if not self.manager.proved_tah(vychozi, pole):
             self.zrus_vyber()
             self.view.zobraz_zpravu("Neplatný tah", True)
             return
 
         # Tah proběhl: kvesty, překreslení, přepnutí hráče, kontrola šachu/matu
-        hrac = self.manager.get_aktivni_hrac()
-        nove_kvesty = self.manager.zpracuj_kvesty(self.posledni_tah)
+        nove_kvesty = self.manager.nove_kvesty
 
         self.zrus_vyber()
         self.view.oznac_posledni_tah(vychozi, pole)
@@ -259,27 +259,7 @@ class HraController:
 
     def zrus_vyber(self):
         self.vybrana_figurka = None
-        self.manager.zrus_tah()
         self.view.zrus_zvyrazneni()
-
-    def proved_tah(self, vychozi, cilova):
-        # Vytvoří tah, nechá ho ověřit a provede ho. Vrátí True/False.
-        figurka = self.plocha.vrat_obsah(vychozi)
-        if figurka is None:
-            return False
-        tah = Tah(vychozi, cilova, figurka, "normalni")
-
-        # GameManager ověří tah přes RevizorTahu, provede ho a uloží do GameLoggeru
-        self.manager.mozne_tahy(tah)
-        if not self.manager.proved_tah():
-            return False
-
-        # zápis do notace
-        self.zapis.pridej_tah(tah, self.cislo_tahu, figurka.barva)
-        if figurka.barva == 1:
-            self.cislo_tahu = self.cislo_tahu + 1   # po tahu černého začíná další číslo tahu
-        self.posledni_tah = tah
-        return True
 
     def prepni_hrace(self):
         self.manager.prepni_hrace()

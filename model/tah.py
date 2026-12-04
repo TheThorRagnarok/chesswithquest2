@@ -2,6 +2,18 @@ from model.kral import Kral
 from model.pesak import Pesak
 from model.dama import Dama
 
+# Hodnota figurek v bodech (klasické šachové hodnocení)
+HODNOTY_FIGUREK = {
+    "Pěšák": 1,
+    "Kůň": 3,
+    "Střelec": 3,
+    "Věž": 5,
+    "Dáma": 9,
+    "Král": 0,
+}
+
+# Čtyři středová pole d5, e5, d4, e4 jako [radek, sloupec]
+STREDOVA_POLE = [[3, 3], [3, 4], [4, 3], [4, 4]]
 
 class Tah:
     def __init__(self, vychozi_pozice, cilova_pozice, figurka, typ_tahu):
@@ -85,6 +97,51 @@ class Tah:
         if self.promena:
             text = text + "=Q"
         return text
+
+    def udalosti(self):
+        # Vrátí seznam událostí provedeného tahu jako dvojice [klíč, kolik],
+        # např. [["tahy", 1], ["brani_Kůň_Pěšák", 1], ["hodnota", 1]].
+        # Tah sám ví nejlíp, co se v něm stalo, takže ostatní třídy
+        # (statistika, kvesty) nemusí znát jeho vnitřní atributy.
+        vysledek = []
+        nazev = self.figurka.nazev
+
+        # každý tah a tahy jednotlivými figurkami
+        vysledek.append(["tahy", 1])
+        vysledek.append(["tah_" + nazev, 1])
+
+        # braní
+        if self.vyhozena_figurka is not None:
+            obet = self.vyhozena_figurka.nazev
+            vysledek.append(["brani", 1])                          # sebral cokoliv
+            vysledek.append(["brani_" + obet, 1])                  # sebral např. pěšce
+            vysledek.append(["brani_figurkou_" + nazev, 1])        # bral např. koněm
+            vysledek.append(["brani_" + nazev + "_" + obet, 1])    # kůň sebral pěšce
+            vysledek.append(["hodnota", HODNOTY_FIGUREK[obet]])    # body za sebranou figurku
+
+        # speciální tahy
+        if self.promena:
+            vysledek.append(["promena", 1])
+        if self.typ_tahu == "rosada":
+            vysledek.append(["rosada", 1])
+
+        # pěšák: dvojkrok a průnik na předposlední řadu
+        if nazev == "Pěšák":
+            posun = self.cilova_pozice[0] - self.vychozi_pozice[0]
+            if posun == 2 or posun == -2:
+                vysledek.append(["dvojkrok", 1])
+            if self.figurka.barva == 0:
+                predposledni_rada = 1       # bílý jde nahoru (k řádku 0)
+            else:
+                predposledni_rada = 6       # černý jde dolů (k řádku 7)
+            if self.cilova_pozice[0] == predposledni_rada:
+                vysledek.append(["predposledni", 1])
+
+        # tah do středu šachovnice
+        if self.cilova_pozice in STREDOVA_POLE:
+            vysledek.append(["stred", 1])
+
+        return vysledek
 
     def __str__(self):
         barva_text = "bílý" if self.figurka.barva == 0 else "černý"
